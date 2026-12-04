@@ -18,6 +18,123 @@ export interface LanguageOption {
   udhrText: string;
 }
 
+export interface LyricEasterEgg {
+  citation: string;
+  text: string;
+}
+
+export interface RecordingPassage {
+  citation: string;
+  text: string;
+  transcript: string;
+  easterEgg: boolean;
+}
+
+export const CHINESE_LYRIC_EASTER_EGG_PROBABILITY = 0.8;
+export const CHINESE_LYRIC_DISMISS_LABEL = "太尬了，换一个";
+
+export const CHINESE_LYRIC_EASTER_EGGS: readonly LyricEasterEgg[] = [
+  {
+    citation: "奶龙",
+    text: [
+      "我是奶龙",
+      "我是奶龙",
+      "我才是奶龙",
+      "今夜星光闪闪",
+      "我爱你的心满满",
+      "想你一晚又一晚",
+      "把爱你的心都填满",
+    ].join("\n"),
+  },
+  {
+    citation: "爱如火",
+    text: [
+      "心在跳是爱情如烈火",
+      "你在笑疯狂的人是我",
+      "爱如火会温暖了心窝",
+      "我看见爱的火焰闪烁",
+    ].join("\n"),
+  },
+  {
+    citation: "谁能给我爱",
+    text: [
+      "谁能给我爱啊，谁叫我宝贝",
+      "孤单 lonely 时候，谁能来相陪",
+      "谁能懂我心啊，谁懂我的泪",
+      "谁说笨女人要个真心都不配",
+    ].join("\n"),
+  },
+  {
+    citation: "谁能给我爱",
+    text: [
+      "笨女人最可爱怎么可能没人爱",
+      "如果爱请深爱不要随便对我说 bye bye",
+      "笨男人呆呆呆不要让我猜猜猜",
+      "爱没有 why why why，你不爱我那就是你坏",
+    ].join("\n"),
+  },
+  {
+    citation: "坚强笨女人",
+    text: [
+      "我是个坚强的笨女人",
+      "我是个勇敢的笨女人",
+      "有点愚蠢有点认真",
+      "也会紧张的慌了心神",
+      "简简单单的笨女人",
+      "伤痕让我学会学会了分寸",
+    ].join("\n"),
+  },
+  {
+    citation: "橘子酸",
+    text: [
+      "感情像橘子酸，两眼泪汪汪",
+      "挑个烂的果，送给坏情郎",
+      "橘子酸，橘子酸，他用什么还",
+      "姑娘的真心被伤了又伤",
+      "啦啦啦，橘呀嘛橘子酸",
+      "感情像橘子吃到嘴里酸",
+    ].join("\n"),
+  },
+];
+
+export function defaultRecordingPassage(
+  language: LanguageId,
+): RecordingPassage {
+  const entry = LANGUAGES.find((item) => item.id === language)!;
+  return {
+    citation: entry.udhrCitation,
+    text: entry.udhrText,
+    transcript: entry.udhrText,
+    easterEgg: false,
+  };
+}
+
+export function selectRecordingPassage(
+  language: LanguageId,
+  roll: () => number = Math.random,
+): RecordingPassage {
+  if (language === "Chinese") {
+    const sample = roll();
+    if (sample >= 0 && sample < CHINESE_LYRIC_EASTER_EGG_PROBABILITY) {
+      const index = Math.min(
+        CHINESE_LYRIC_EASTER_EGGS.length - 1,
+        Math.floor(
+          (sample / CHINESE_LYRIC_EASTER_EGG_PROBABILITY) *
+            CHINESE_LYRIC_EASTER_EGGS.length,
+        ),
+      );
+      const lyric = CHINESE_LYRIC_EASTER_EGGS[index]!;
+      return {
+        citation: lyric.citation,
+        text: lyric.text,
+        transcript: `${lyric.text.replaceAll("\n", "，")}。`,
+        easterEgg: true,
+      };
+    }
+  }
+  return defaultRecordingPassage(language);
+}
+
 export const LANGUAGES: readonly LanguageOption[] = [
   {
     id: "Chinese",

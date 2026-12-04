@@ -201,6 +201,7 @@ test("mobile-first onboarding, UDHR passages, localization, and narrow viewports
   page,
 }) => {
   await page.addInitScript(() => {
+    Math.random = () => 0.9;
     Object.defineProperty(navigator, "languages", {
       value: ["zh-CN", "en-US"],
       configurable: true,
@@ -281,6 +282,106 @@ test("mobile-first onboarding, UDHR passages, localization, and narrow viewports
   expect(headerBox!.width).toBeGreaterThan(950);
   expect(radioGroupBox!.x).toBeGreaterThan(headingBox!.x + headingBox!.width);
   expect(continueBox!.y + continueBox!.height).toBeLessThan(700);
+});
+
+test("Chinese recording easter egg renders lyric prompts, switches back to UDHR cleanly, and saves lyric transcript", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: "zh-CN" });
+  await context.route("**/models.json", (route) => route.fulfill({ json: [] }));
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+    Object.defineProperty(navigator, "languages", {
+      value: ["zh-CN", "en-US"],
+      configurable: true,
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+
+  await page.getByTestId("lang-Chinese").click();
+  await page.getByTestId("continue-step-2").click();
+
+  await expect(page.getByTestId("passage-citation")).toHaveText("奶龙");
+  await expect(page.getByTestId("udhr-passage")).toContainText("我是奶龙");
+  await expect(page.getByTestId("udhr-passage")).toContainText(
+    "把爱你的心都填满",
+  );
+  const dismissButton = page.getByTestId("dismiss-lyric");
+  await expect(dismissButton).toHaveText("太尬了，换一个");
+  await expect(dismissButton).toBeEnabled();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+
+  await page.getByTestId("start-recording").click();
+  await expect(dismissButton).toBeDisabled();
+  await expect(
+    page.getByRole("status").filter({ hasText: /录音中 · (0\.[2-9]|[1-9])/ }),
+  ).toBeVisible();
+  await page.getByTestId("stop-recording").click();
+  await expect(page.getByTestId("review-audio")).toBeVisible();
+  await expect(dismissButton).toBeEnabled();
+
+  await dismissButton.click();
+  await expect(dismissButton).toHaveCount(0);
+  await expect(page.getByTestId("review-audio")).toHaveCount(0);
+  await expect(page.getByTestId("passage-citation")).toHaveText(
+    "世界人权宣言 · 第一条",
+  );
+  await expect(page.getByTestId("udhr-passage")).toContainText(
+    "人人生而自由，在尊严和权利上一律平等。",
+  );
+
+  // Non-Chinese languages never trigger the lyric easter egg even on a zero roll.
+  await page.getByTestId("step-back").click();
+  await page.getByTestId("lang-Japanese").click();
+  await page.getByTestId("continue-step-2").click();
+  await expect(page.getByTestId("dismiss-lyric")).toHaveCount(0);
+  await expect(page.getByTestId("udhr-passage")).toContainText(
+    "すべての人間は、生れながらにして自由であり",
+  );
+
+  // Re-entering Chinese recording with a lyric and completing setup persists the lyric transcript.
+  await page.getByTestId("step-back").click();
+  await page.getByTestId("lang-Chinese").click();
+  await page.getByTestId("continue-step-2").click();
+  await expect(page.getByTestId("passage-citation")).toHaveText("奶龙");
+  await page.getByTestId("start-recording").click();
+  await expect(
+    page.getByRole("status").filter({ hasText: /录音中 · (0\.[2-9]|[1-9])/ }),
+  ).toBeVisible();
+  await page.getByTestId("stop-recording").click();
+  await page.getByTestId("complete-setup").click();
+  await expect(page.getByTestId("prompt-input")).toBeVisible();
+
+  const savedTranscript = await page.evaluate(async () => {
+    const request = indexedDB.open("deepclone-voices");
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      request.onsuccess = () => resolve(request.result);
+    });
+    try {
+      const read = db
+        .transaction("reference")
+        .objectStore("reference")
+        .get("selected");
+      return await new Promise<string | undefined>((resolve) => {
+        read.onsuccess = () =>
+          resolve(
+            (read.result as { transcript?: string } | undefined)?.transcript,
+          );
+      });
+    } finally {
+      db.close();
+    }
+  });
+  expect(savedTranscript).toBe(
+    "我是奶龙，我是奶龙，我才是奶龙，今夜星光闪闪，我爱你的心满满，想你一晚又一晚，把爱你的心都填满。",
+  );
+  await context.close();
 });
 
 test("microphone denial surfaces an actionable alert and keeps recording retryable", async ({

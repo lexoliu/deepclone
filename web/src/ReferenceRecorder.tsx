@@ -6,7 +6,15 @@ import {
   startMicRecorder,
   type ActiveRecording,
 } from "@/runtime/recorder";
-import { COPY, LANGUAGES, type LanguageId } from "./i18n";
+import {
+  CHINESE_LYRIC_DISMISS_LABEL,
+  COPY,
+  LANGUAGES,
+  defaultRecordingPassage,
+  selectRecordingPassage,
+  type LanguageId,
+  type RecordingPassage,
+} from "./i18n";
 
 function MicWaveIcon() {
   return (
@@ -41,7 +49,10 @@ export function ReferenceRecorder({
   onRecordingChange?: (active: boolean) => void;
 }) {
   const copy = COPY[language];
-  const passage = LANGUAGES.find((entry) => entry.id === language)!;
+  const languageOption = LANGUAGES.find((entry) => entry.id === language)!;
+  const [activePassage, setActivePassage] = useState<RecordingPassage>(() =>
+    selectRecordingPassage(language),
+  );
   const [phase, setPhase] = useState<
     "idle" | "requesting" | "recording" | "review"
   >("idle");
@@ -54,6 +65,7 @@ export function ReferenceRecorder({
   const recorded = useRef<File | null>(null);
   const url = useRef<string | null>(null);
   const alive = useRef(true);
+  const previousLanguage = useRef(language);
 
   function clearPreview() {
     recorded.current = null;
@@ -63,10 +75,23 @@ export function ReferenceRecorder({
     setSeconds(0);
   }
 
-  useEffect(() => {
+  function switchToStandardPassage() {
+    if (disabled || saving || phase === "requesting" || phase === "recording") {
+      return;
+    }
     clearPreview();
     setErrorKind(null);
     setPhase("idle");
+    setActivePassage(defaultRecordingPassage(language));
+  }
+
+  useEffect(() => {
+    if (previousLanguage.current === language) return;
+    previousLanguage.current = language;
+    clearPreview();
+    setErrorKind(null);
+    setPhase("idle");
+    setActivePassage(selectRecordingPassage(language));
   }, [language]);
 
   useEffect(() => {
@@ -175,15 +200,37 @@ export function ReferenceRecorder({
   return (
     <div className="flex flex-1 flex-col">
       <div className="surface-card rounded-3xl p-6 sm:p-8 lg:p-10">
-        <div className="mb-3.5 text-xs font-medium tracking-wide text-muted-foreground sm:mb-4 sm:text-sm">
-          {passage.udhrCitation}
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
+          <div
+            data-testid="passage-citation"
+            className="text-xs font-medium tracking-wide text-muted-foreground sm:text-sm"
+          >
+            {activePassage.citation}
+          </div>
+          {activePassage.easterEgg ? (
+            <button
+              type="button"
+              data-testid="dismiss-lyric"
+              disabled={
+                disabled ||
+                saving ||
+                phase === "requesting" ||
+                phase === "recording"
+              }
+              onClick={switchToStandardPassage}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 text-xs font-medium text-muted-foreground hover:border-foreground/20 hover:bg-secondary/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:px-3.5"
+            >
+              <ReloadIcon className="size-3.5" />
+              {CHINESE_LYRIC_DISMISS_LABEL}
+            </button>
+          ) : null}
         </div>
         <p
           data-testid="udhr-passage"
-          lang={passage.bcp47}
-          className="text-[1.125rem] leading-[1.85] tracking-[-0.01em] text-pretty text-foreground sm:text-xl lg:text-[1.35rem] lg:leading-[1.9]"
+          lang={languageOption.bcp47}
+          className="whitespace-pre-line text-[1.125rem] leading-[1.85] tracking-[-0.01em] text-pretty text-foreground sm:text-xl lg:text-[1.35rem] lg:leading-[1.9]"
         >
-          {passage.udhrText}
+          {activePassage.text}
         </p>
       </div>
 
@@ -254,7 +301,7 @@ export function ReferenceRecorder({
               className="h-13 rounded-2xl text-base font-medium sm:w-auto sm:min-w-48 sm:px-7"
               onClick={() => {
                 if (recorded.current) {
-                  onSave(recorded.current, passage.udhrText, language);
+                  onSave(recorded.current, activePassage.transcript, language);
                 }
               }}
             >
