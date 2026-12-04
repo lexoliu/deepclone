@@ -225,13 +225,27 @@ export function ReferenceRecorder({
             </button>
           ) : null}
         </div>
-        <p
-          data-testid="udhr-passage"
-          lang={languageOption.bcp47}
-          className="whitespace-pre-line text-[1.125rem] leading-[1.85] tracking-[-0.01em] text-pretty text-foreground sm:text-xl lg:text-[1.35rem] lg:leading-[1.9]"
-        >
-          {activePassage.text}
-        </p>
+        {activePassage.easterEgg ? (
+          <div
+            data-testid="udhr-passage"
+            lang={languageOption.bcp47}
+            className="space-y-1.5 text-[1.125rem] leading-[1.6] tracking-[-0.01em] text-foreground sm:text-xl lg:text-[1.35rem] lg:leading-[1.65]"
+          >
+            {activePassage.text.split("\n").map((line, index) => (
+              <p key={index} className="m-0">
+                {line}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p
+            data-testid="udhr-passage"
+            lang={languageOption.bcp47}
+            className="text-[1.125rem] leading-[1.85] tracking-[-0.01em] text-pretty text-foreground sm:text-xl lg:text-[1.35rem] lg:leading-[1.9]"
+          >
+            {activePassage.text}
+          </p>
+        )}
       </div>
 
       {preview && phase === "review" ? (

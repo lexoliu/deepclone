@@ -304,10 +304,16 @@ test("Chinese recording easter egg renders lyric prompts, switches back to UDHR 
   await page.getByTestId("continue-step-2").click();
 
   await expect(page.getByTestId("passage-citation")).toHaveText("奶龙");
-  await expect(page.getByTestId("udhr-passage")).toContainText("我是奶龙");
-  await expect(page.getByTestId("udhr-passage")).toContainText(
-    "把爱你的心都填满",
+  const lyricLines = page.getByTestId("udhr-passage").locator("p");
+  await expect(lyricLines).toHaveCount(7);
+  await expect(lyricLines.nth(0)).toHaveText("我是奶龙");
+  await expect(lyricLines.nth(6)).toHaveText("把爱你的心都填满");
+  const lineTops = await lyricLines.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().top),
   );
+  for (let i = 1; i < lineTops.length; i++) {
+    expect(lineTops[i]!).toBeGreaterThan(lineTops[i - 1]!);
+  }
   const dismissButton = page.getByTestId("dismiss-lyric");
   await expect(dismissButton).toHaveText("太尬了，换一个");
   await expect(dismissButton).toBeEnabled();
